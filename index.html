@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WeekFlow — Local Week Tracker</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind Config for Dark Mode & Custom Fonts -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbar hiding for clean mobile strip */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Smooth bottom sheet animation */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+
+    /* Prevent iOS tap highlight flicker */
+    * { -webkit-tap-highlight-color: transparent; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-indigo-500/20">
+
+  <!-- App Shell: Centered mobile-first container with desktop elegance -->
+  <div id="app" class="min-h-screen max-w-2xl mx-auto flex flex-col bg-white dark:bg-slate-900 shadow-sm sm:border-x sm:border-slate-200 dark:sm:border-slate-800 relative pb-24">
+
+    <!-- Sticky Header -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+      <div class="px-4 pt-3 pb-2 flex items-center justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 id="headerMonthYear" class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">December 2026</h1>
+            <button id="todayBtn" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition active:scale-95">
+              Today
+            </button>
+          </div>
+          <p id="headerSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Saved locally on this device</p>
+        </div>
+
+        <div class="flex items-center gap-1">
+          <button id="prevWeekBtn" aria-label="Previous week" class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <button id="nextWeekBtn" aria-label="Next week" class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+          <button id="openSettingsBtn" aria-label="Settings and data" class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 7-Day Week Strip (Mon - Sun) -->
+      <div id="weekStrip" class="grid grid-cols-7 gap-1 px-3 pb-3 pt-1 touch-pan-y select-none">
+        <!-- Populated by JS -->
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 px-4 py-4 space-y-6">
+
+      <!-- Selected Day Summary Banner -->
+      <section class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 rounded-2xl p-3.5">
+        <div>
+          <h2 id="selectedDayTitle" class="text-base font-bold text-slate-900 dark:text-white">Wednesday, Dec 23</h2>
+          <p id="selectedDayStats" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">0 plans • 0/0 tasks done</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="text-right">
+            <span id="dayProgressPercent" class="text-sm font-bold text-indigo-600 dark:text-indigo-400">0%</span>
+          </div>
+          <div class="w-10 h-10 rounded-full relative flex items-center justify-center">
+            <svg class="w-10 h-10 -rotate-90" viewBox="0 0 36 36">
+              <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-width="3.5" class="text-slate-200 dark:text-slate-700"/>
+              <circle id="dayProgressCircle" cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="94.2" class="text-indigo-600 dark:text-indigo-400 transition-all duration-300"/>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 1: Every Day Plan (Daily Overview / Goals not tied to an hour) -->
+      <section aria-labelledby="daily-plan-heading">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <h3 id="daily-plan-heading" class="text-sm font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Every Day Plan</h3>
+          </div>
+          <button id="addDailyPlanBtn" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 active:scale-95 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            Add Goal
+          </button>
+        </div>
+
+        <div id="dailyPlansContainer" class="space-y-3">
+          <!-- Daily plan cards injected here -->
+        </div>
+      </section>
+
+      <!-- Section 2: Hourly Plan Timeline -->
+      <section aria-labelledby="hourly-plan-heading">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            <h3 id="hourly-plan-heading" class="text-sm font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Hourly Plan</h3>
+          </div>
+          <button id="toggleFullDayBtn" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline active:scale-95 transition">
+            Show 24h
+          </button>
+        </div>
+
+        <div id="hourlyTimelineContainer" class="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/70 dark:border-slate-800 rounded-2xl overflow-hidden bg-white dark:bg-slate-900">
+          <!-- Hourly slots injected here -->
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Floating Action Button (Quick Add) -->
+    <button id="fabAddBtn" aria-label="Quick add plan" class="fixed bottom-5 right-5 sm:right-[calc(50%-20rem+1.25rem)] z-20 w-14 h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-500/30 flex items-center justify-center active:scale-90 transition">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+    </button>
+
+    <!-- Toast Notification Container -->
+    <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-xl opacity-0 pointer-events-none transition-opacity duration-200">
+      Saved locally
+    </div>
+  </div>
+
+  <!-- Plan Add/Edit Modal (Mobile Bottom Sheet style) -->
+  <div id="planModal" class="fixed inset-0 z-50 hidden">
+    <div id="planModalBackdrop" class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs animate-fade-in"></div>
+    <div class="absolute inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center pointer-events-none p-0 sm:p-4">
+      <div class="pointer-events-auto w-full sm:max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 max-h-[90vh] flex flex-col animate-slide-up">
+        
+        <!-- Modal Header -->
+        <div class="px-5 pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <h3 id="planModalTitle" class="text-base font-bold text-slate-900 dark:text-white">New Plan</h3>
+          <button id="closePlanModalBtn" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Modal Body Form -->
+        <form id="planForm" class="p-5 space-y-4 overflow-y-auto">
+          <input type="hidden" id="planIdInput" />
+
+          <!-- Type Switcher -->
+          <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+            <button type="button" data-type="daily" class="plan-type-btn py-2 text-xs font-semibold rounded-lg transition">Every Day Plan</button>
+            <button type="button" data-type="hourly" class="plan-type-btn py-2 text-xs font-semibold rounded-lg transition">Hourly Plan</button>
+          </div>
+
+          <!-- Title -->
+          <div>
+            <label for="planTitleInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Plan Title *</label>
+            <input id="planTitleInput" type="text" required placeholder="e.g., Morning Workout, Deep Work, Study..." class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white" />
+          </div>
+
+          <!-- Hour & Duration (visible for hourly) -->
+          <div id="hourlyFieldsGroup" class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="planHourInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Hour</label>
+              <select id="planHourInput" class="w-full px-3 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white">
+                <!-- Populated by JS -->
+              </select>
+            </div>
+            <div>
+              <label for="planDurationInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Duration (Optional)</label>
+              <input id="planDurationInput" type="text" placeholder="e.g., 45m, 1.5h" class="w-full px-3 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white" />
+            </div>
+          </div>
+
+          <!-- Category Color Tag -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">Category Color</label>
+            <div id="colorPickerGroup" class="flex items-center gap-2.5 flex-wrap">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Initial Checklist Items -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Checklist Items</label>
+            <div id="modalChecklistItems" class="space-y-2 mb-2"></div>
+            <div class="flex gap-2">
+              <input id="modalNewChecklistInput" type="text" placeholder="Add a subtask..." class="flex-1 px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white" />
+              <button type="button" id="modalAddChecklistBtn" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-300 dark:hover:bg-slate-600 active:scale-95 transition">
+                Add
+              </button>
+            </div>
+          </div>
+
+          <!-- Submit Actions -->
+          <div class="pt-2 flex items-center gap-2">
+            <button type="button" id="deletePlanFromModalBtn" class="hidden px-4 py-3 text-sm font-semibold rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400 hover:bg-rose-100 active:scale-95 transition">
+              Delete
+            </button>
+            <button type="submit" class="flex-1 py-3 text-sm font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/20 active:scale-98 transition">
+              Save Plan
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Data Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden">
+    <div id="settingsModalBackdrop" class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs animate-fade-in"></div>
+    <div class="absolute inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center pointer-events-none p-0 sm:p-4">
+      <div class="pointer-events-auto w-full sm:max-w-sm bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 animate-slide-up p-5 space-y-5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">Settings & Local Data</h3>
+          <button id="closeSettingsModalBtn" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Theme Toggle -->
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70">
+          <div>
+            <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Dark Mode</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Easy on the eyes at night</p>
+          </div>
+          <button id="themeToggleBtn" class="w-12 h-7 rounded-full bg-slate-300 dark:bg-indigo-600 p-1 transition-colors flex items-center">
+            <span class="w-5 h-5 rounded-full bg-white shadow-sm transform transition-transform dark:translate-x-5"></span>
+          </button>
+        </div>
+
+        <!-- Data Management -->
+        <div class="space-y-2">
+          <button id="exportDataBtn" class="w-full flex items-center justify-between px-4 py-3 text-sm font-medium rounded-2xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Export Data (JSON)
+            </span>
+          </button>
+
+          <label class="w-full flex items-center justify-between px-4 py-3 text-sm font-medium rounded-2xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              Import Data (JSON)
+            </span>
+            <input id="importDataInput" type="file" accept=".json" class="hidden" />
+          </label>
+
+          <button id="clearDataBtn" class="w-full flex items-center justify-between px-4 py-3 text-sm font-medium rounded-2xl border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              Clear All Local Data
+            </span>
+          </button>
+        </div>
+        <p class="text-[11px] text-center text-slate-400 dark:text-slate-500">All plans are stored strictly in your browser's localStorage.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal (No native alert/confirm) -->
+  <div id="confirmModal" class="fixed inset-0 z-[60] hidden">
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4">
+      <div class="w-full max-w-xs bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <h4 id="confirmTitle" class="text-base font-bold text-slate-900 dark:text-white">Are you sure?</h4>
+        <p id="confirmMessage" class="text-xs text-slate-500 dark:text-slate-400">This action cannot be undone.</p>
+        <div class="flex gap-2">
+          <button id="confirmCancelBtn" class="flex-1 py-2.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Cancel</button>
+          <button id="confirmOkBtn" class="flex-1 py-2.5 text-xs font-semibold rounded-xl bg-rose-600 text-white">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * WeekFlow — Local-first Week Tracker
+     * Stores everything under localStorage key: 'weekflow_data_v1'
+     */
+    const STORAGE_KEY = 'weekflow_data_v1';
+    const THEME_KEY = 'weekflow_theme_v1';
+
+    const CATEGORIES = [
+      { id: 'indigo', label: 'Work', dot: 'bg-indigo-500', badge: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300', bar: 'bg-indigo-500' },
+      { id: 'emerald', label: 'Health', dot: 'bg-emerald-500', badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300', bar: 'bg-emerald-500' },
+      { id: 'amber', label: 'Personal', dot: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300', bar: 'bg-amber-500' },
+      { id: 'rose', label: 'Urgent', dot: 'bg-rose-500', badge: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300', bar: 'bg-rose-500' },
+      { id: 'sky', label: 'Study', dot: 'bg-sky-500', badge: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300', bar: 'bg-sky-500' },
+    ];
+
+    // App State
+    let state = {
+      selectedDateStr: toDateStr(new Date()),
+      weekStart: getMonday(new Date()),
+      showFullDay: false,
+      plans: [], // Array of plan objects
+      expandedPlans: new Set(), // track which cards have checklist expanded
+    };
+
+    // Temporary state inside Plan Modal
+    let modalChecklist = [];
+    let modalType = 'daily';
+    let modalColor = 'indigo';
+    let confirmCallback = null;
+
+    // --- Date Helpers ---
+    function toDateStr(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateStr(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function getMonday(d) {
+      const date = new Date(d);
+      const day = date.getDay();
+      const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+      date.setDate(diff);
+      date.setHours(0, 0, 0, 0);
+      return date;
+    }
+
+    function addDays(date, days) {
+      const res = new Date(date);
+      res.setDate(res.getDate() + days);
+      return res;
+    }
+
+    function formatHour(h) {
+      return `${String(h).padStart(2, '0')}:00`;
+    }
+
+    function genId() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function getCategory(id) {
+      return CATEGORIES.find(c => c.id === id) || CATEGORIES[0];
+    }
+
+    // --- Persistence ---
+    function loadTheme() {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+    }
+
+    function savePlans() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.plans));
+      showToast('Saved locally');
+    }
+
+    function loadPlans() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        // Pre-populate subtle examples ONLY on first visit when storage is empty
+        const today = toDateStr(new Date());
+        state.plans = [
+          {
+            id: genId(),
+            date: today,
+            type: 'daily',
+            hour: null,
+            duration: '',
+            title: 'Daily Top 3 Priorities',
+            color: 'emerald',
+            completed: false,
+            checklist: [
+              { id: genId(), text: 'Drink 2L of water', done: true },
+              { id: genId(), text: '30 min walk or stretch', done: false },
+              { id: genId(), text: 'Review tomorrow’s plan', done: false },
+            ]
+          },
+          {
+            id: genId(),
+            date: today,
+            type: 'hourly',
+            hour: 9,
+            duration: '1.5h',
+            title: 'Focused Deep Work Session',
+            color: 'indigo',
+            completed: false,
+            checklist: [
+              { id: genId(), text: 'Clear inbox & silence phone', done: true },
+              { id: genId(), text: 'Finish main task outline', done: false },
+            ]
+          }
+        ];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.plans));
+      } else {
+        try {
+          state.plans = JSON.parse(raw) || [];
+        } catch (e) {
+          state.plans = [];
+        }
+      }
+      // Expand first couple of plans by default for quick interaction
+      state.plans.forEach(p => state.expandedPlans.add(p.id));
+    }
+
+    // --- Toast & Custom Confirm ---
+    let toastTimer;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0'), 1400);
+    }
+
+    function askConfirm(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    // --- Rendering ---
+    function renderAll() {
+      renderHeaderAndWeekStrip();
+      renderDaySummary();
+      renderDailyPlans();
+      renderHourlyTimeline();
+    }
+
+    function renderHeaderAndWeekStrip() {
+      const selDate = parseDateStr(state.selectedDateStr);
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      document.getElementById('headerMonthYear').textContent = `${monthNames[selDate.getMonth()]} ${selDate.getFullYear()}`;
+
+      const weekStrip = document.getElementById('weekStrip');
+      weekStrip.innerHTML = '';
+      const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const todayStr = toDateStr(new Date());
+
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(state.weekStart, i);
+        const dStr = toDateStr(d);
+        const isSelected = dStr === state.selectedDateStr;
+        const isToday = dStr === todayStr;
+        const dayPlans = state.plans.filter(p => p.date === dStr);
+        const hasPlans = dayPlans.length > 0;
+        const allDone = hasPlans && dayPlans.every(p => p.completed);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `flex flex-col items-center py-2 px-1 rounded-2xl transition active:scale-95 ${
+          isSelected
+            ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/25'
+            : isToday
+              ? 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+              : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'
+        }`;
+
+        btn.innerHTML = `
+          <span class="text-[10px] font-semibold uppercase tracking-wide ${isSelected ? 'text-indigo-100' : 'text-slate-400 dark:text-slate-500'}">${dayLabels[i]}</span>
+          <span class="text-sm font-bold mt-0.5">${d.getDate()}</span>
+          <span class="mt-1 flex items-center gap-0.5 h-1.5">
+            ${hasPlans ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : allDone ? 'bg-emerald-500' : 'bg-indigo-500'}"></span>` : ''}
+          </span>
+        `;
+
+        btn.addEventListener('click', () => {
+          state.selectedDateStr = dStr;
+          renderAll();
+        });
+
+        weekStrip.appendChild(btn);
+      }
+    }
+
+    function renderDaySummary() {
+      const selDate = parseDateStr(state.selectedDateStr);
+      const formatted = selDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+      document.getElementById('selectedDayTitle').textContent = formatted;
+
+      const dayPlans = state.plans.filter(p => p.date === state.selectedDateStr);
+      let totalItems = 0;
+      let doneItems = 0;
+
+      dayPlans.forEach(p => {
+        if (p.checklist && p.checklist.length > 0) {
+          totalItems += p.checklist.length;
+          doneItems += p.checklist.filter(c => c.done).length;
+        } else {
+          totalItems += 1;
+          if (p.completed) doneItems += 1;
+        }
+      });
+
+      const pct = totalItems === 0 ? 0 : Math.round((doneItems / totalItems) * 100);
+      document.getElementById('selectedDayStats').textContent = `${dayPlans.length} plan${dayPlans.length === 1 ? '' : 's'} • ${doneItems}/${totalItems} tasks done`;
+      document.getElementById('dayProgressPercent').textContent = `${pct}%`;
+
+      const circumference = 94.2;
+      const offset = circumference - (pct / 100) * circumference;
+      document.getElementById('dayProgressCircle').style.strokeDashoffset = offset;
+    }
+
+    function createPlanCard(plan) {
+      const cat = getCategory(plan.color);
+      const checklist = plan.checklist || [];
+      const doneCount = checklist.filter(c => c.done).length;
+      const pct = checklist.length ? Math.round((doneCount / checklist.length) * 100) : (plan.completed ? 100 : 0);
+      const isExpanded = state.expandedPlans.has(plan.id);
+
+      const card = document.createElement('div');
+      card.className = `rounded-2xl border transition-all ${
+        plan.completed
+          ? 'bg-slate-50/70 dark:bg-slate-800/30 border-slate-200/60 dark:border-slate-800/60 opacity-75'
+          : 'bg-white dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700/80 shadow-xs'
+      }`;
+
+      card.innerHTML = `
+        <div class="p-3.5">
+          <!-- Header row -->
+          <div class="flex items-start gap-3">
+            <button type="button" data-action="toggle-complete" class="mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition active:scale-90 ${
+              plan.completed
+                ? 'bg-emerald-500 border-emerald-500 text-white'
+                : 'border-slate-300 dark:border-slate-600 hover:border-indigo-500'
+            }" aria-label="Toggle plan complete">
+              ${plan.completed ? `<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>` : ''}
+            </button>
+
+            <div class="flex-1 min-w-0 cursor-pointer" data-action="toggle-expand">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="w-2 h-2 rounded-full ${cat.dot} shrink-0"></span>
+                <h4 class="text-sm font-semibold truncate ${plan.completed ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-white'}">${escapeHtml(plan.title)}</h4>
+                ${plan.duration ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${cat.badge}">${escapeHtml(plan.duration)}</span>` : ''}
+              </div>
+
+              <!-- Mini progress bar -->
+              ${checklist.length > 0 ? `
+                <div class="flex items-center gap-2 mt-2">
+                  <div class="flex-1 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                    <div class="h-full ${cat.bar} rounded-full transition-all duration-300" style="width:${pct}%"></div>
+                  </div>
+                  <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">${doneCount}/${checklist.length} done</span>
+                </div>
+              ` : `
+                <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Tap to add checklist items</p>
+              `}
+            </div>
+
+            <div class="flex items-center gap-0.5 shrink-0">
+              <button type="button" data-action="edit" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition" aria-label="Edit plan">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M9 11l6.232-6.232a2.5 2.5 0 113.536 3.536L12.536 14.536a2 2 0 01-.879.506l-3.157.79.79-3.157a2 2 0 01.506-.879z"/></svg>
+              </button>
+              <button type="button" data-action="delete" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition" aria-label="Delete plan">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Interactive Checklist Drawer -->
+          ${isExpanded ? `
+            <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700/70 space-y-2">
+              <div class="space-y-1.5">
+                ${checklist.map(item => `
+                  <div class="flex items-center gap-2.5 group">
+                    <button type="button" data-action="toggle-check" data-item-id="${item.id}" class="w-4 h-4 rounded border flex items-center justify-center shrink-0 transition ${
+                      item.done
+                        ? 'bg-indigo-600 border-indigo-600 text-white'
+                        : 'border-slate-300 dark:border-slate-600 hover:border-indigo-500'
+                    }">
+                      ${item.done ? `<svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>` : ''}
+                    </button>
+                    <span class="flex-1 text-xs ${item.done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-700 dark:text-slate-200'}">${escapeHtml(item.text)}</span>
+                    <button type="button" data-action="delete-check" data-item-id="${item.id}" class="p-1 text-slate-300 hover:text-rose-500 transition" aria-label="Remove item">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+
+              <!-- Inline Add Checklist Input -->
+              <form data-action="add-check-form" class="flex items-center gap-2 pt-1">
+                <input type="text" placeholder="+ Add checklist item..." class="flex-1 px-2.5 py-1.5 text-xs rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white" />
+                <button type="submit" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-indigo-600 hover:text-white transition">Add</button>
+              </form>
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      // Wire events
+      card.querySelector('[data-action="toggle-complete"]').addEventListener('click', () => {
+        plan.completed = !plan.completed;
+        savePlans();
+        renderAll();
+      });
+
+      card.querySelector('[data-action="toggle-expand"]').addEventListener('click', () => {
+        if (state.expandedPlans.has(plan.id)) {
+          state.expandedPlans.delete(plan.id);
+        } else {
+          state.expandedPlans.add(plan.id);
+        }
+        renderAll();
+      });
+
+      card.querySelector('[data-action="edit"]').addEventListener('click', () => openPlanModal(plan));
+
+      card.querySelector('[data-action="delete"]').addEventListener('click', () => {
+        askConfirm('Delete Plan?', `Remove "${plan.title}" and its checklist?`, () => {
+          state.plans = state.plans.filter(p => p.id !== plan.id);
+          savePlans();
+          renderAll();
+        });
+      });
+
+      card.querySelectorAll('[data-action="toggle-check"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = plan.checklist.find(c => c.id === btn.dataset.itemId);
+          if (item) {
+            item.done = !item.done;
+            savePlans();
+            renderAll();
+          }
+        });
+      });
+
+      card.querySelectorAll('[data-action="delete-check"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          plan.checklist = plan.checklist.filter(c => c.id !== btn.dataset.itemId);
+          savePlans();
+          renderAll();
+        });
+      });
+
+      const form = card.querySelector('[data-action="add-check-form"]');
+      if (form) {
+        form.addEventListener('submit', e => {
+          e.preventDefault();
+          const input = form.querySelector('input');
+          const text = input.value.trim();
+          if (!text) return;
+          if (!plan.checklist) plan.checklist = [];
+          plan.checklist.push({ id: genId(), text, done: false });
+          savePlans();
+          renderAll();
+        });
+      }
+
+      return card;
+    }
+
+    function renderDailyPlans() {
+      const container = document.getElementById('dailyPlansContainer');
+      container.innerHTML = '';
+      const dailyPlans = state.plans.filter(p => p.date === state.selectedDateStr && p.type === 'daily');
+
+      if (dailyPlans.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-5 px-4 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-400 dark:text-slate-500">
+            No every-day goals yet for this day. Tap <strong>+ Add Goal</strong> to start.
+          </div>
+        `;
+        return;
+      }
+
+      dailyPlans.forEach(p => container.appendChild(createPlanCard(p)));
+    }
+
+    function renderHourlyTimeline() {
+      const container = document.getElementById('hourlyTimelineContainer');
+      container.innerHTML = '';
+
+      const startHour = state.showFullDay ? 0 : 6;
+      const endHour = 23;
+      const now = new Date();
+      const isToday = state.selectedDateStr === toDateStr(now);
+      const currentHour = now.getHours();
+
+      document.getElementById('toggleFullDayBtn').textContent = state.showFullDay ? 'Show 06:00–23:00' : 'Show 24h';
+
+      for (let h = startHour; h <= endHour; h++) {
+        const hourPlans = state.plans.filter(p => p.date === state.selectedDateStr && p.type === 'hourly' && Number(p.hour) === h);
+        const isCurrentHour = isToday && h === currentHour;
+
+        const row = document.createElement('div');
+        row.className = `flex gap-3 p-3 transition ${isCurrentHour ? 'bg-indigo-50/50 dark:bg-indigo-500/5' : ''}`;
+
+        const timeCol = document.createElement('div');
+        timeCol.className = 'w-12 shrink-0 flex flex-col items-end pt-1';
+        timeCol.innerHTML = `
+          <span class="text-xs font-semibold ${isCurrentHour ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-slate-500'}">${formatHour(h)}</span>
+          ${isCurrentHour ? `<span class="text-[9px] font-bold uppercase text-indigo-500">Now</span>` : ''}
+        `;
+
+        const contentCol = document.createElement('div');
+        contentCol.className = 'flex-1 min-w-0 space-y-2';
+
+        if (hourPlans.length > 0) {
+          hourPlans.forEach(p => contentCol.appendChild(createPlanCard(p)));
+        }
+
+        // Quick tap button to add plan for this hour
+        const addSlotBtn = document.createElement('button');
+        addSlotBtn.type = 'button';
+        addSlotBtn.className = `w-full text-left px-3 py-2 rounded-xl text-xs transition flex items-center gap-1.5 ${
+          hourPlans.length === 0
+            ? 'text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/70'
+            : 'text-indigo-600/80 dark:text-indigo-400/80 hover:bg-indigo-50 dark:hover:bg-indigo-500/10'
+        }`;
+        addSlotBtn.innerHTML = `
+          <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          <span>${hourPlans.length === 0 ? 'Tap to plan this hour' : 'Add another'}</span>
+        `;
+        addSlotBtn.addEventListener('click', () => openPlanModal(null, 'hourly', h));
+        contentCol.appendChild(addSlotBtn);
+
+        row.appendChild(timeCol);
+        row.appendChild(contentCol);
+        container.appendChild(row);
+      }
+    }
+
+    // --- Modal Logic ---
+    function populateHourSelect() {
+      const sel = document.getElementById('planHourInput');
+      sel.innerHTML = '';
+      for (let h = 0; h < 24; h++) {
+        const opt = document.createElement('option');
+        opt.value = h;
+        opt.textContent = formatHour(h);
+        sel.appendChild(opt);
+      }
+    }
+
+    function renderColorPicker() {
+      const group = document.getElementById('colorPickerGroup');
+      group.innerHTML = '';
+      CATEGORIES.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+          modalColor === cat.id
+            ? 'border-slate-900 dark:border-white bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
+            : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
+        }`;
+        btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full ${cat.dot}"></span>${cat.label}`;
+        btn.addEventListener('click', () => {
+          modalColor = cat.id;
+          renderColorPicker();
+        });
+        group.appendChild(btn);
+      });
+    }
+
+    function renderModalChecklist() {
+      const container = document.getElementById('modalChecklistItems');
+      container.innerHTML = '';
+      modalChecklist.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700';
+        row.innerHTML = `
+          <span class="text-xs text-slate-700 dark:text-slate-200 truncate">${escapeHtml(item.text)}</span>
+          <button type="button" class="text-slate-400 hover:text-rose-500" aria-label="Remove">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        `;
+        row.querySelector('button').addEventListener('click', () => {
+          modalChecklist.splice(idx, 1);
+          renderModalChecklist();
+        });
+        container.appendChild(row);
+      });
+    }
+
+    function setModalType(type) {
+      modalType = type;
+      document.querySelectorAll('.plan-type-btn').forEach(btn => {
+        const active = btn.dataset.type === type;
+        btn.className = `plan-type-btn py-2 text-xs font-semibold rounded-lg transition ${
+          active
+            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+            : 'text-slate-500 dark:text-slate-400'
+        }`;
+      });
+      document.getElementById('hourlyFieldsGroup').classList.toggle('hidden', type !== 'hourly');
+    }
+
+    function openPlanModal(existingPlan = null, defaultType = 'daily', defaultHour = 9) {
+      const modal = document.getElementById('planModal');
+      const deleteBtn = document.getElementById('deletePlanFromModalBtn');
+
+      if (existingPlan) {
+        document.getElementById('planModalTitle').textContent = 'Edit Plan';
+        document.getElementById('planIdInput').value = existingPlan.id;
+        document.getElementById('planTitleInput').value = existingPlan.title;
+        document.getElementById('planHourInput').value = existingPlan.hour ?? 9;
+        document.getElementById('planDurationInput').value = existingPlan.duration || '';
+        modalColor = existingPlan.color || 'indigo';
+        modalChecklist = (existingPlan.checklist || []).map(c => ({ ...c }));
+        setModalType(existingPlan.type);
+        deleteBtn.classList.remove('hidden');
+      } else {
+        document.getElementById('planModalTitle').textContent = 'New Plan';
+        document.getElementById('planIdInput').value = '';
+        document.getElementById('planTitleInput').value = '';
+        document.getElementById('planHourInput').value = defaultHour;
+        document.getElementById('planDurationInput').value = '';
+        modalColor = defaultType === 'daily' ? 'emerald' : 'indigo';
+        modalChecklist = [];
+        setModalType(defaultType);
+        deleteBtn.classList.add('hidden');
+      }
+
+      renderColorPicker();
+      renderModalChecklist();
+      modal.classList.remove('hidden');
+      setTimeout(() => document.getElementById('planTitleInput').focus(), 100);
+    }
+
+    function closePlanModal() {
+      document.getElementById('planModal').classList.add('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // --- Event Listeners ---
+    document.addEventListener('DOMContentLoaded', () => {
+      loadTheme();
+      populateHourSelect();
+      loadPlans();
+      renderAll();
+
+      // Week Navigation
+      document.getElementById('prevWeekBtn').addEventListener('click', () => {
+        state.weekStart = addDays(state.weekStart, -7);
+        state.selectedDateStr = toDateStr(state.weekStart);
+        renderAll();
+      });
+
+      document.getElementById('nextWeekBtn').addEventListener('click', () => {
+        state.weekStart = addDays(state.weekStart, 7);
+        state.selectedDateStr = toDateStr(state.weekStart);
+        renderAll();
+      });
+
+      document.getElementById('todayBtn').addEventListener('click', () => {
+        const now = new Date();
+        state.selectedDateStr = toDateStr(now);
+        state.weekStart = getMonday(now);
+        renderAll();
+      });
+
+      // Swipe left/right on week strip to change weeks
+      let touchStartX = 0;
+      const strip = document.getElementById('weekStrip');
+      strip.addEventListener('touchstart', e => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+      strip.addEventListener('touchend', e => {
+        const diff = e.changedTouches[0].screenX - touchStartX;
+        if (Math.abs(diff) > 55) {
+          state.weekStart = addDays(state.weekStart, diff > 0 ? -7 : 7);
+          state.selectedDateStr = toDateStr(state.weekStart);
+          renderAll();
+        }
+      }, { passive: true });
+
+      // Buttons
+      document.getElementById('addDailyPlanBtn').addEventListener('click', () => openPlanModal(null, 'daily'));
+      document.getElementById('fabAddBtn').addEventListener('click', () => openPlanModal(null, 'hourly', new Date().getHours()));
+      document.getElementById('toggleFullDayBtn').addEventListener('click', () => {
+        state.showFullDay = !state.showFullDay;
+        renderHourlyTimeline();
+      });
+
+      // Modal Controls
+      document.getElementById('closePlanModalBtn').addEventListener('click', closePlanModal);
+      document.getElementById('planModalBackdrop').addEventListener('click', closePlanModal);
+      document.querySelectorAll('.plan-type-btn').forEach(btn => {
+        btn.addEventListener('click', () => setModalType(btn.dataset.type));
+      });
+
+      document.getElementById('modalAddChecklistBtn').addEventListener('click', () => {
+        const input = document.getElementById('modalNewChecklistInput');
+        const text = input.value.trim();
+        if (!text) return;
+        modalChecklist.push({ id: genId(), text, done: false });
+        input.value = '';
+        renderModalChecklist();
+      });
+
+      document.getElementById('modalNewChecklistInput').addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          document.getElementById('modalAddChecklistBtn').click();
+        }
+      });
+
+      document.getElementById('planForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = document.getElementById('planIdInput').value;
+        const title = document.getElementById('planTitleInput').value.trim();
+        if (!title) return;
+
+        const hour = modalType === 'hourly' ? Number(document.getElementById('planHourInput').value) : null;
+        const duration = modalType === 'hourly' ? document.getElementById('planDurationInput').value.trim() : '';
+
+        if (id) {
+          const existing = state.plans.find(p => p.id === id);
+          if (existing) {
+            existing.title = title;
+            existing.type = modalType;
+            existing.hour = hour;
+            existing.duration = duration;
+            existing.color = modalColor;
+            existing.checklist = modalChecklist;
+          }
+        } else {
+          const newPlan = {
+            id: genId(),
+            date: state.selectedDateStr,
+            type: modalType,
+            hour,
+            duration,
+            title,
+            color: modalColor,
+            completed: false,
+            checklist: modalChecklist
+          };
+          state.plans.push(newPlan);
+          state.expandedPlans.add(newPlan.id);
+        }
+
+        savePlans();
+        closePlanModal();
+        renderAll();
+      });
+
+      document.getElementById('deletePlanFromModalBtn').addEventListener('click', () => {
+        const id = document.getElementById('planIdInput').value;
+        if (!id) return;
+        closePlanModal();
+        askConfirm('Delete Plan?', 'This will permanently delete this plan and its checklist.', () => {
+          state.plans = state.plans.filter(p => p.id !== id);
+          savePlans();
+          renderAll();
+        });
+      });
+
+      // Settings Modal
+      const settingsModal = document.getElementById('settingsModal');
+      document.getElementById('openSettingsBtn').addEventListener('click', () => settingsModal.classList.remove('hidden'));
+      document.getElementById('closeSettingsModalBtn').addEventListener('click', () => settingsModal.classList.add('hidden'));
+      document.getElementById('settingsModalBackdrop').addEventListener('click', () => settingsModal.classList.add('hidden'));
+      document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
+
+      // Export JSON
+      document.getElementById('exportDataBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state.plans, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `weekflow-backup-${toDateStr(new Date())}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Backup downloaded');
+      });
+
+      // Import JSON
+      document.getElementById('importDataInput').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (Array.isArray(parsed)) {
+              state.plans = parsed;
+              savePlans();
+              renderAll();
+              settingsModal.classList.add('hidden');
+              showToast('Data imported!');
+            } else {
+              showToast('Invalid JSON format');
+            }
+          } catch {
+            showToast('Could not read file');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Clear Data
+      document.getElementById('clearDataBtn').addEventListener('click', () => {
+        settingsModal.classList.add('hidden');
+        askConfirm('Clear All Data?', 'Every saved plan and checklist on this device will be erased.', () => {
+          state.plans = [];
+          localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+          renderAll();
+          showToast('All data cleared');
+        });
+      });
+
+      // Confirm Modal buttons
+      document.getElementById('confirmCancelBtn').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+        confirmCallback = null;
+      });
+      document.getElementById('confirmOkBtn').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+        if (confirmCallback) confirmCallback();
+        confirmCallback = null;
+      });
+    });
+  </script>
+</body>
+</html>
